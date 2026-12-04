@@ -133,12 +133,3 @@ def dump_summary(parsed):
                 f"long offset=0x{st['offset']:x} marker={marker} tool=0x{st['tool']:02x} "
                 f"points={len(st['points'])} bounds=({min(xs)},{min(ys)})-({max(xs)},{max(ys)})"
             )
-
-if __name__ == "__main__":
-    import sys
-    inp = sys.argv[1]
-    out = sys.argv[2] if len(sys.argv) > 2 else str(Path(inp).with_suffix(".svg"))
-    parsed = parse(inp)
-    dump_summary(parsed)
-    to_svg(parsed, out)
-    print(out)

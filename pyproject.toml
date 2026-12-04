@@ -6,9 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "inkf-decoder"
 version = "0.1.0"
 description = "Decode INKF strokes and reconstruct drawings as SVG."
-readme = "inkf_format_notes.md"
+readme = "README.md"
 requires-python = ">=3.8"
 dependencies = []
 
-[tool.setuptools]
-py-modules = ["inkf_parser_v6"]
+[project.scripts]
+inkf-decode = "inkf_decoder.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

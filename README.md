@@ -1,11 +1,25 @@
-# INKF stroke data in Planet and AuguriNatale
+# INKF Decoder
 
-Running `inkf_parser_v6.py` on the two original files in `examples/in` reproduces both SVGs in `examples/out` byte for byte. In each file the declared payload ends at EOF, the first stroke begins at offset 32, and every decoded stroke contains a whole number of coordinate pairs.
+Convert INKF `.ink` drawings to SVG. The decoder uses a stroke layout reverse-engineered from the two sample files in this repository. It requires Python 3.8 or later and has no runtime dependencies.
 
-| Input | File bytes | Payload bytes | Decoded strokes | Single-point strokes |
-|---|---:|---:|---:|---:|
-| `examples/in/AuguriNatale.ink` | 6,758 | 6,726 | 186 | 8 |
-| `examples/in/Planet.ink` | 8,206 | 8,174 | 120 | 13 |
+## Usage
+
+Run from the project directory with uv.
+
+```sh
+uv run inkf-decode examples/in/Planet.ink planet.svg
+```
+
+The output path is optional. The decoder defaults to the input path with an `.svg` suffix. Once installed, the package also supports `python -m inkf_decoder`.
+
+## Sample verification
+
+Running the decoder on the two original files in `examples/in` reproduces both SVGs in `examples/out` byte for byte. In each file the declared payload ends at EOF, the first stroke begins at offset 32, and every decoded stroke contains a whole number of coordinate pairs.
+
+| Input | Reconstructed SVG | File bytes | Payload bytes | Decoded strokes | Single-point strokes |
+|---|---|---:|---:|---:|---:|
+| [AuguriNatale.ink](examples/in/AuguriNatale.ink) | [AuguriNatale SVG](examples/out/auguri_natale_reconstructed.svg) | 6,758 | 6,726 | 186 | 8 |
+| [Planet.ink](examples/in/Planet.ink) | [Planet SVG](examples/out/planet_reconstructed.svg) | 8,206 | 8,174 | 120 | 13 |
 
 ## File header
 
@@ -36,7 +50,7 @@ For example, `7f 02 00 ff 00 00 4f 00 85 f9 06` starts at (79, 133). The first d
 
 ## Finding stroke boundaries
 
-Version 6 scans every payload byte for `7f 02`. It accepts a candidate when at least nine bytes remain and byte 4 relative to the candidate is `00`, `ff`, or `80`. It accepts any marker pair. The next accepted candidate, or the end of the payload, ends the stroke.
+The decoder scans every payload byte for `7f 02`. It accepts a candidate when at least nine bytes remain and byte 4 relative to the candidate is `00`, `ff`, or `80`. It accepts any marker pair. The next accepted candidate, or the end of the payload, ends the stroke.
 
 | Input | Marker pairs at decoded boundaries (hex) |
 |---|---|
