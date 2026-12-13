@@ -14,11 +14,11 @@ The output path is optional. The decoder defaults to the input path with an `.sv
 
 ## Sample verification
 
-Running the decoder on the original samples reproduced both SVGs in `examples/out` byte for byte. The Planet input is included. In each file the declared payload ends at EOF, the first stroke begins at offset 32, and every decoded stroke contains a whole number of coordinate pairs.
+Running the decoder on the original samples reproduced both reference SVGs byte for byte. The repository includes the Planet input and output. In each file the declared payload ends at EOF, the first stroke begins at offset 32, and every decoded stroke contains a whole number of coordinate pairs.
 
 | Input | Reconstructed SVG | File bytes | Payload bytes | Decoded strokes | Single-point strokes |
 |---|---|---:|---:|---:|---:|
-| AuguriNatale.ink | [AuguriNatale SVG](examples/out/auguri_natale_reconstructed.svg) | 6,758 | 6,726 | 186 | 8 |
+| AuguriNatale.ink | — | 6,758 | 6,726 | 186 | 8 |
 | [Planet.ink](examples/in/Planet.ink) | [Planet SVG](examples/out/planet_reconstructed.svg) | 8,206 | 8,174 | 120 | 13 |
 
 ## File header

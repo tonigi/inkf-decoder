@@ -7,3 +7,4 @@ build/
 dist/
 
 /examples/in/AuguriNatale.ink
+/examples/out/auguri_natale_reconstructed.svg
