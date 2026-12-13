@@ -2,49 +2,30 @@ from pathlib import Path
 
 MAGIC = b"INKF"
 SYNC = b"\x7f\x02"
-KNOWN_TOOLS = {0x00, 0xff, 0x80}
+OBSERVED_BLUE_VALUES = {0x00, 0xff, 0x80}
 
 def s8(b):
     return b - 256 if b >= 128 else b
 
 def find_record_starts(data, payload_start, payload_end):
-    """Find structural stroke records.
-
-    Earlier versions treated only 7f 02 00 00 and 7f 02 00 ff as record
-    starts.  The note sample shows that the real sync is 7f 02, followed by
-    two marker/class bytes.  Planet.ink also uses 7f 02 ff ff and
-    7f 02 80 80 in the middle of what otherwise looked like over-long
-    drifting strokes.
-
-    We avoid coordinate min/max tests here.  The only structural validation is
-    that the byte after the 4-byte marker is a known tool/style byte and that
-    enough bytes remain for tool + x16 + y16.
-    """
+    """Find likely stroke headers using the blue values seen in the samples."""
     starts = []
     for i in range(payload_start, payload_end - 8):
         if data[i:i+2] != SYNC:
             continue
-        if data[i+4] not in KNOWN_TOOLS:
+        if data[i+4] not in OBSERVED_BLUE_VALUES:
             continue
         starts.append(i)
 
-    # Preserve order and remove accidental duplicates.
-    out = []
-    seen = set()
-    for p in starts:
-        if p not in seen:
-            out.append(p)
-            seen.add(p)
-    out.append(payload_end)
-    return out
+    starts.append(payload_end)
+    return starts
+
 
 def decode_record(data, p, q):
     if q - p < 9:
         return None
 
-    marker_a = data[p+2]
-    marker_b = data[p+3]
-    tool = data[p+4]
+    rgb = tuple(data[p+2:p+5])
 
     x = (data[p+5] << 8) | data[p+6]
     y = (data[p+7] << 8) | data[p+8]
@@ -59,8 +40,10 @@ def decode_record(data, p, q):
 
     return {
         "offset": p,
-        "marker": (marker_a, marker_b),
-        "tool": tool,
+        "rgb": rgb,
+        # Keep the original fields for callers of parse().
+        "marker": rgb[:2],
+        "tool": rgb[2],
         "points": pts,
         "raw_len": q - p,
     }
@@ -88,7 +71,10 @@ def parse(path):
         "strokes": strokes,
     }
 
-def to_svg(parsed, out_path, draw_single_points=True):
+def to_svg(parsed, out_path, draw_single_points=True, *, color_order="rgb"):
+    """Render RGB strokes by default. Pass None for legacy black ink."""
+    if color_order not in (None, "rgb", "bgr"):
+        raise ValueError("color_order must be 'rgb', 'bgr', or None")
     # No ad-hoc coordinate plausibility filter. Everything structurally parsed
     # is rendered and contributes to the viewBox.
     drawable = [st for st in parsed["strokes"] if st["points"]]
@@ -106,16 +92,28 @@ def to_svg(parsed, out_path, draw_single_points=True):
 
     for st in drawable:
         pts = st["points"]
-        width = 2 if st["tool"] in (0xff, 0x80) else 1.7
+        rgb = st.get("rgb")
+        if rgb is None:
+            rgb = (*st["marker"], st["tool"])
+        color = "black"
+        width = 2
+        if color_order:
+            channels = bytes(rgb)
+            if color_order == "bgr":
+                channels = channels[::-1]
+            color = "#" + channels.hex()
+        elif rgb[2] == 0:
+            # Reproduce the original monochrome renderer's width heuristic.
+            width = 1.7
         if len(pts) == 1:
             if draw_single_points:
                 x, y = pts[0]
-                parts.append(f'<circle cx="{x}" cy="{y}" r="{width}" fill="black"/>')
+                parts.append(f'<circle cx="{x}" cy="{y}" r="{width}" fill="{color}"/>')
             continue
 
         d = "M " + " L ".join(f"{x},{y}" for x, y in pts)
         parts.append(
-            f'<path d="{d}" fill="none" stroke="black" stroke-width="{width}" '
+            f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}" '
             f'stroke-linecap="round" stroke-linejoin="round"/>'
         )
 
@@ -128,8 +126,8 @@ def dump_summary(parsed):
         if len(st["points"]) > 150:
             xs = [x for x, y in st["points"]]
             ys = [y for x, y in st["points"]]
-            marker = " ".join(f"{b:02x}" for b in st["marker"])
+            color = bytes(st["rgb"]).hex()
             print(
-                f"long offset=0x{st['offset']:x} marker={marker} tool=0x{st['tool']:02x} "
+                f"long offset=0x{st['offset']:x} rgb=#{color} "
                 f"points={len(st['points'])} bounds=({min(xs)},{min(ys)})-({max(xs)},{max(ys)})"
             )

@@ -1,20 +1,38 @@
 # INKF Decoder
 
-Convert INKF `.ink` drawings to SVG. The decoder uses a stroke layout reverse-engineered from two sample files, Planet and AuguriNatale. It requires Python 3.8 or later and has no runtime dependencies.
+Convert Pocket PC handwriting and drawings from INKF `.ink` files to color SVG. The decoder requires Python 3.8 or later and has no runtime dependencies.
+
+[![Planet reconstructed in RGB, with blue oceans, green land and yellow stars](examples/out/planet_reconstructed.svg)](examples/in/Planet.ink)
+
+## File provenance
+
+The application that created the two samples is unknown. Seiko Instruments’ [InkNote Manager](https://m.media-amazon.com/images/I/A1Y1gLXVpRL.pdf) is one possibility, based on two circumstantial clues. It saved Pocket PC notes with the `.ink` extension and offered seven ink colors. The two samples together contain seven distinct RGB values. [Seiko’s user guide, p. 75](https://m.media-amazon.com/images/I/A1Y1gLXVpRL.pdf#page=75)
+
+The guide gives neither the RGB values nor the binary layout. We inferred both from the samples. Whether InkNote Manager wrote files with the `INKF` signature remains unverified.
 
 ## Usage
 
-Run from the project directory with uv.
+Run from the project directory with uv. The default output uses RGB colors.
 
 ```sh
 uv run inkf-decode examples/in/Planet.ink planet.svg
+uv run inkf-decode --monochrome examples/in/Planet.ink planet-black.svg
 ```
 
 The output path is optional. The decoder defaults to the input path with an `.svg` suffix. Once installed, the package also supports `python -m inkf_decoder`.
 
+Use `--color-order bgr` to compare channel order. In Python, `parse()` returns an `rgb` tuple for each stroke. Pass `color_order=None` to `to_svg()` for monochrome output.
+
+```python
+from inkf_decoder import parse, to_svg
+
+drawing = parse("examples/in/Planet.ink")
+to_svg(drawing, "planet.svg")
+```
+
 ## Sample verification
 
-Running the decoder on the original samples reproduced both reference SVGs byte for byte. The repository includes the Planet input and output. In each file the declared payload ends at EOF, the first stroke begins at offset 32, and every decoded stroke contains a whole number of coordinate pairs.
+We inferred the layout from two samples. The repository includes Planet and its RGB reconstruction. In each file the declared payload ends at EOF, the first stroke begins at offset 32, and every decoded stroke contains a whole number of coordinate pairs.
 
 | Input | Reconstructed SVG | File bytes | Payload bytes | Decoded strokes | Single-point strokes |
 |---|---|---:|---:|---:|---:|
@@ -40,25 +58,31 @@ Offsets are in bytes from the beginning of the file. The two headers differ only
 | Offset within stroke | Field | Decoder interpretation |
 |---|---|---|
 | 0–1 | Sync | `7f 02` |
-| 2–3 | Marker pair | Retained as two raw bytes |
-| 4 | Tool | One byte, used by the SVG renderer to select a width |
+| 2–4 | Stroke color | Red, green and blue, one unsigned byte each |
 | 5–6 | Initial x | Unsigned 16-bit big-endian |
 | 7–8 | Initial y | Unsigned 16-bit big-endian |
 | 9 onward | Coordinate pairs | Signed 8-bit x and y increments, relative to the preceding point |
 
-For example, `7f 02 00 ff 00 00 4f 00 85 f9 06` starts at (79, 133). The first delta, `f9 06`, adds (−7, 6), giving (72, 139). A nine-byte stroke contains only its initial point.
+For example, `7f 02 00 ff 00 00 4f 00 85 f9 06` starts a green stroke at (79, 133). The first delta, `f9 06`, adds (−7, 6), giving (72, 139). A nine-byte stroke contains only its initial point.
+
+## Stroke colors
+
+Reading the three bytes after `7f 02` as RGB gives Planet blue oceans, green land and yellow stars. Reversing the channels gives red oceans and cyan stars. The table counts strokes, including isolated points.
+
+| RGB | Color | Planet | AuguriNatale |
+|---|---|---:|---:|
+| `#000000` | Black | 15 | 21 |
+| `#0000ff` | Blue | 38 | 141 |
+| `#00ff00` | Green | 9 | 17 |
+| `#00ffff` | Cyan | 43 | 3 |
+| `#800000` | Maroon | 0 | 4 |
+| `#808080` | Gray | 3 | 0 |
+| `#ffff00` | Yellow | 12 | 0 |
+
+The color renderer uses a fixed width of two SVG units, round caps and joins, and a radius of two units for isolated points. The original pen width is unknown. Monochrome mode preserves the earlier renderer’s width heuristic.
 
 ## Finding stroke boundaries
 
-The decoder scans every payload byte for `7f 02`. It accepts a candidate when at least nine bytes remain and byte 4 relative to the candidate is `00`, `ff`, or `80`. It accepts any marker pair. The next accepted candidate, or the end of the payload, ends the stroke.
+The decoder scans for `7f 02` with at least nine bytes remaining and a blue channel of `00`, `80` or `ff` at offset 4. Each stroke ends at the next accepted header or the end of the payload.
 
-| Input | Marker pairs at decoded boundaries (hex) |
-|---|---|
-| AuguriNatale | `00 00`, `00 ff`, `80 00` |
-| Planet | `00 00`, `00 ff`, `ff ff`, `80 80` |
-
-This boundary rule is empirical. A matching sequence inside coordinate data could split a stroke, and an unfamiliar tool byte could cause the decoder to miss a boundary. The parser silently skips records shorter than nine bytes and ignores an unpaired final byte. Whole coordinate pairs throughout both samples support the chosen boundaries, but cannot establish that the rule works for other files.
-
-## Rendering and interpretation
-
-The renderer draws black paths with round caps and joins. It assigns width 1.7 to tool byte `00` and width 2 to `ff` and `80`. It draws isolated points as circles whose radius equals the chosen width. These are rendering choices. The original meanings of the marker and tool bytes, including any relationship to color, pen width, pressure, or timing, remain unknown.
+This rule is empirical. A matching sequence inside coordinate data could split a stroke. An unfamiliar blue value could cause the decoder to miss a boundary. The parser skips records shorter than nine bytes and ignores an unpaired final byte.

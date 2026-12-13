@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "inkf-decoder"
 version = "0.1.0"
-description = "Decode INKF strokes and reconstruct drawings as SVG."
+description = "Convert Pocket PC INKF drawings to color SVG."
 readme = "README.md"
 requires-python = ">=3.8"
 dependencies = []
