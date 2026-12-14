@@ -6,9 +6,11 @@ Convert Pocket PC handwriting and drawings from INKF `.ink` files to color SVG. 
 
 ## File provenance
 
-The application that created the two samples is unknown. Seiko Instruments’ [InkNote Manager](https://m.media-amazon.com/images/I/A1Y1gLXVpRL.pdf) is one possibility, based on two circumstantial clues. It saved Pocket PC notes with the `.ink` extension and offered seven ink colors. The two samples together contain seven distinct RGB values. [Seiko’s user guide, p. 75](https://m.media-amazon.com/images/I/A1Y1gLXVpRL.pdf#page=75)
+The application that created the two samples is unknown. They came from an iPAQ Pocket PC, using the stock note-taking software; ActiveSync may have played a role.
 
-The guide gives neither the RGB values nor the binary layout. We inferred both from the samples. Whether InkNote Manager wrote files with the `INKF` signature remains unverified.
+Seiko InkNote Manager 3.1, which also uses the `.ink` extension, was ruled out. In a static analysis, its desktop loader expects a different header (first byte `0x28` or `0xA8`), and no `INKF` signature appears in the unpacked installer. Installer SHA-256: `63a676afef6e15118ff5430d85b165683794bc9371ece7029d45702eedb5691e`.
+
+The stock Notes application natively saves `.pwi` files, whose [reverse-engineered layout](https://github.com/aleko4embedded/pwi_decoder) differs from this one. A remaining lead is that Microsoft [listed INK](https://news.microsoft.com/source/2000/03/07/microsoft-unveils-integrated-e-mail-word-and-excel-for-the-pocket-pc/) among the attachment formats Pocket PCs could open. Whether that format is INKF, and whether ActiveSync produced it, remains unverified.
 
 ## Usage
 
